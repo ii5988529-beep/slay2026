@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slay 2026 Шуль</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Golos+Text:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1d1036;--card:#2c1b4f;--gold:#ffd166;--pink:#ff6fae;--text:#f8f3ff;--dim:#b9a9d6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px 'Golos Text',sans-serif}
+main{max-width:520px;margin:auto;padding:20px 16px 60px}
+h1{font:800 34px/1.1 Unbounded,sans-serif;color:var(--gold);margin:12px 0}
+h2{font:600 17px Unbounded,sans-serif;margin:0 0 4px}
+p{color:var(--dim);margin:4px 0 12px}
+section{background:var(--card);border-radius:18px;padding:16px;margin:14px 0}
+input,button{width:100%;font:inherit;padding:13px;border-radius:12px;border:2px solid #4b357a;margin-top:8px;background:var(--bg);color:var(--text)}
+button{font-weight:600;cursor:pointer}button:disabled{cursor:default}
+.main{background:var(--gold);color:var(--bg);border:0}
+.picked{background:var(--gold);border-color:var(--gold);color:var(--bg)}
+.row{display:flex;gap:6px;align-items:stretch}.row input,.row button{min-width:0;text-align:center}
+.res{margin-top:10px}.res div{display:flex;justify-content:space-between}
+.bar{height:12px;background:var(--bg);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
+#left{font:800 28px Unbounded,sans-serif;color:var(--gold);text-align:center}
+#msg{color:var(--pink)}
+</style></head><body><main>
+<h1>Slay 2026<br>Шуль</h1>
+<div id="app"></div>
+</main><script>
+// Сюда вставить ссылку на базу Firebase, без / в конце
+const DB = "https://slay20263333-default-rtdb.europe-west1.firebasedatabase.app";
+
+const NAMES = ["Блинов Никита", "Чувасов Иван", "Смирнов Рома", "Титов Илья", "Наградова Дарья", "Кузьмина Полина", "Чувасова Анна", "Архипова Анжелика", "Виноградова Татьяна", "Кузьмин Андрей", "Юсупова Руслана", "Сергеева Софья", "Смирнова Варвара", "Фазеева Лера"];
+const NOMS = `Шуль Кинг|Король школы, абсолютный авторитет года
+Краун Квин|Королева школы, все хотят быть рядом
+Ученик года|Не просто отличник, а тот, на кого равняются
+Голова школы|Самый умный, пусть даже втирает это всем
+Флэш года|Отвечает быстрее, чем учитель успевает спросить
+Шпаргалка года|Легенда подсказок и хитростей
+100% года|Не пропустил ни одного дня, живой календарь школы
+Олимпиадник года|Тащит школу на олимпиадах и конкурсах
+Депутат года|Староста, который реально спасает класс
+Учитель-мем года|Самый харизматичный преподаватель
+Человек-мем года|Одна фраза, и школьный чат взорвался
+Спортсмен года|Главный герой физры и школьных турниров
+Клатч года|Забивает решающий гол, спасает проект в последнюю ночь
+Движ года|Организует лучшие ивенты: концерт, квест, вечер
+Голос школы|Все его знают, идут советоваться и поговорить
+Человек удачи|Кому больше всего везло в этом году
+Непослушный года|Часто попадал в передряги и делал всё кое-как
+Талант года|Раскрыл свои таланты и использовал их
+Трудолюб года|Больше всех работал на труде
+Строгий учитель года|Учит хорошо, но строго
+Бездельник года|Часто пропускает уроки или не делает ДЗ
+Мотиватор года|Постоянно всех мотивирует
+Злюка года|Постоянно на всех злится
+Знаток мемов года|Знает все мемы года
+Простота года|Делает всё в меру
+Простота года 2|Ещё один, кто делает всё в меру
+Техник года|Помогает с ПК и программирует
+Лучший класс года|Сделал больше всего в школьной жизни
+Полицейский года|Следил за порядком на перемене и всем помогал
+Новогодний класс года|Лучшее украшение класса к Новому году`.split("\n").map(s=>s.split("|"));
+
+const mem={};
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))??mem[k]??null}catch{return mem[k]??null}};
+const save=(k,v)=>{mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let me=load("slay_me"), mine={}, end=null, uid="", over=false;
+const norm=t=>t.toLowerCase().replaceAll("ё","е");
+const SHORT={"роман":"рома","валерия":"лера","софия":"софья"};
+const who=t=>norm(t).split(" ").map(w=>SHORT[w]||w).sort().join(" ");
+const app=document.getElementById("app");
+const el=(tag,text,parent,cls)=>{const e=document.createElement(tag);e.textContent=text||"";if(cls)e.className=cls;parent.append(e);return e};
+const hash=s=>{let a=2166136261,b=5381;for(const c of s){a=Math.imul(a^c.codePointAt(0),16777619);b=Math.imul(b,33)^c.codePointAt(0)}return (a>>>0).toString(36)+"-"+(b>>>0).toString(36)};
+
+async function api(path,value){
+  if(!DB){
+    const d=load("slay_demo2")||{};
+    if(value===undefined) return path==="votes" ? d.votes||{} : d[path]??null;
+    if(path==="end") d.end=value;
+    else{const [,u,n]=path.split("/");d.votes=d.votes||{};d.votes[u]=d.votes[u]||{};d.votes[u][n]=value}
+    save("slay_demo2",d);return value;
+  }
+  const r=await fetch(`${DB}/${path}.json`,value===undefined?{}:{method:"PUT",body:JSON.stringify(value)});
+  if(!r.ok) throw r.status;
+  return r.json();
+}
+
+function login(){
+  app.textContent="";
+  const s=el("section","",app);
+  el("h2","Кто ты?",s);el("p","Пиши настоящие данные: изменить их потом нельзя.",s);
+  const fields=["Фамилия","Имя","Отчество"].map(t=>{const i=el("input","",s);i.placeholder=t;return i});
+  const err=el("p","",s);
+  el("button","Войти",s,"main").onclick=()=>{
+    const v=fields.map(i=>i.value.trim().replace(/\s+/g," "));
+    if(v.some(x=>x.length<2)) return err.textContent="Заполни все три поля";
+    me=v;save("slay_me",me);start();
+  };
+}
+
+async function start(){
+  if(!me) return login();
+  uid=hash(norm(me.join("|")));
+  app.textContent="Загрузка…";
+  try{
+    end=await api("end");
+    over=!!end&&Date.now()>=end;
+    mine=DB?load("slay_v2_"+uid+"_"+end)||{}:{...(await api("votes"))[uid]};
+    draw(over?await api("votes")||{}:null);
+  }catch{app.textContent="Не удалось загрузить. Проверь интернет и обнови страницу."}
+}
+
+function draw(results){
+  app.textContent="";
+  el("p",me.join(" ")+(DB?"":" (тестовый режим: голоса только на этом телефоне)"),app);
+  if(!end){
+    const s=el("section","",app);el("h2","Сколько длится голосование?",s);
+    el("p","Часы, минуты, секунды",s);
+    const row=el("div","",s,"row");
+    const t=["ч","мин","сек"].map(u=>{const i=el("input","",row);i.type="number";i.min=0;i.inputMode="numeric";i.placeholder=u;return i});
+    el("button","Старт",row,"main").onclick=async()=>{
+      const sec=t.reduce((a,i)=>a*60+Math.max(0,Math.floor(+i.value||0)),0);
+      if(!sec) return msg.textContent="Введи время больше нуля";
+      try{await api("end",Date.now()+sec*1000)}catch{return msg.textContent="Не сохранилось. Проверь вкладку Rules (кнопка Publish) и интернет."}
+      start();
+    };
+  } else if(results){
+    el("p","Голосование окончено. Вот итоги.",app);
+    if(!DB) el("button","Новый тест",app,"main").onclick=()=>{save("slay_demo2",null);start()};
+  } else {
+    el("div","",app).id="left";tick();
+    el("p","Нажми на имя. Голос изменить нельзя.",app);
+  }
+  const msg=el("p","",app);msg.id="msg";
+
+  NOMS.forEach(([title,about],n)=>{
+    const s=el("section","",app);el("h2",`${n+1}. ${title}`,s);el("p",about,s);
+    const counts=NAMES.map((_,k)=>Object.values(results||{}).filter(v=>v&&v[n]===k).length);
+    const total=counts.reduce((a,b)=>a+b,0);
+    NAMES.forEach((name,k)=>{
+      if(results){
+        const pct=total?Math.round(counts[k]*100/total):0;
+        const r=el("div","",s,"res"), top=el("div","",r);
+        el("span",name,top);el("span",pct+"%",top);
+        el("i","",el("div","",r,"bar")).style.width=pct+"%";
+        return;
+      }
+      const self=who(name)===who(me[0]+" "+me[1]);
+      const b=el("button",self?name+" (это ты)":name,s,mine[n]===k?"picked":"");
+      b.disabled=self||!end||mine[n]!==undefined;
+      if(b.disabled&&mine[n]!==k) b.style.opacity=.45;
+      b.onclick=async()=>{
+        s.querySelectorAll("button").forEach(x=>x.disabled=true);
+        try{
+          if(Date.now()>=end) return start();
+          await api(`votes/${uid}/${n}`,k);
+          mine[n]=k;if(DB) save("slay_v2_"+uid+"_"+end,mine);
+          b.className="picked";
+        }catch(e){
+          msg.textContent=b.textContent+": голос не принят.";
+          alert(e===401?"Голос не принят: с этими ФИО уже голосовали или время вышло.":"Нет связи, попробуй ещё раз.");
+          if(e!==401) start();
+        }
+      };
+    });
+  });
+  el("button","Удалить аккаунт",app).onclick=()=>{
+    me=null;save("slay_me",null);login();
+  };
+}
+
+function tick(){
+  const box=document.getElementById("left");
+  if(!box||!end) return;
+  const x=Math.max(0,Math.ceil((end-Date.now())/1000));
+  box.textContent=[x/3600,x%3600/60,x%60].map(v=>String(Math.floor(v)).padStart(2,"0")).join(":");
+}
+setInterval(()=>{
+  if(!me||!end||over||!document.getElementById("left")) return;
+  if(Date.now()>=end){over=true;start()} else tick();
+},500);
+start();
+</script></body></html>
